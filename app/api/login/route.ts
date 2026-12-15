@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcrypt";
+import { signToken } from "@/lib/auth";
+import { cookies } from "next/headers";
 
 export async function POST(request: Request) {
     const formData = await request.formData();
@@ -38,6 +40,17 @@ export async function POST(request: Request) {
             {status: 401}
         )
     }
+
+    const token = await signToken(user.id);
+    const cookieStore = await cookies();
+
+    cookieStore.set("session", token , {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24,
+    });
 
     return NextResponse.json(
         {message: "Login successful."}
