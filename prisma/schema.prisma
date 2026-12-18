@@ -12,4 +12,17 @@ model User {
     email        String @unique
     passwordHash String
     createdAt    DateTime @default(now())
+
+    documents    Document[]
+}
+
+model Document {
+    id String @id @default(cuid())
+    title String 
+    content String
+
+    createdAt DateTime @default(now())
+
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 }
