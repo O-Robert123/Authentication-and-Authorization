@@ -45,3 +45,113 @@ export async function GET(
     document,
   });
 }
+
+export async function PATCH(
+  request: Request,
+  { params }: RouteContext
+) {
+  // 1. Verify authentication.
+  const auth = await requireApiSession();
+
+  if (!auth.ok) {
+    return auth.response;
+  }
+
+  // 2. Get the document ID from the URL.
+  const { id } = await params;
+
+  // 3. Read the updated information.
+  const body = await request.json();
+  const { title, content } = body;
+
+  // 4. Validate the submitted information.
+  if (
+    (title !== undefined &&
+      (typeof title !== "string" || !title.trim())) ||
+    (content !== undefined &&
+      (typeof content !== "string" || !content.trim())) ||
+    (title === undefined && content === undefined)
+  ) {
+    return NextResponse.json(
+      { message: "Provide a valid title or content to update." },
+      { status: 400 }
+    );
+  }
+
+  // 5. Prepare the fields to update.
+  const data: { title?: string; content?: string } = {};
+
+  if (title !== undefined) {
+    data.title = title.trim();
+  }
+
+  if (content !== undefined) {
+    data.content = content.trim();
+  }
+
+  // 6. Update only if the document belongs to this user.
+  const result = await prisma.document.updateMany({
+    where: {
+      id,
+      ownerId: auth.session.sub!,
+    },
+    data,
+  });
+
+  // 7. Check whether a document was actually updated.
+  if (result.count === 0) {
+    return NextResponse.json(
+      { message: "Document not found." },
+      { status: 404 }
+    );
+  }
+
+  // 8. Retrieve the updated document.
+  const document = await prisma.document.findFirst({
+    where: {
+      id,
+      ownerId: auth.session.sub!,
+    },
+  });
+
+  return NextResponse.json({
+    message: "Document updated successfully.",
+    document,
+  });
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: RouteContext
+) {
+  // 1. Verify authentication.
+  const auth = await requireApiSession();
+
+  if (!auth.ok) {
+    return auth.response;
+  }
+
+  // 2. Get the document ID from the URL.
+  const { id } = await params;
+
+  // 3. Delete only if the document belongs to this user.
+  const result = await prisma.document.deleteMany({
+    where: {
+      id,
+      ownerId: auth.session.sub!,
+    },
+  });
+
+  // 4. Check whether a document was actually deleted.
+  if (result.count === 0) {
+    return NextResponse.json(
+      { message: "Document not found." },
+      { status: 404 }
+    );
+  }
+
+  // 5. Return a success response.
+  return NextResponse.json({
+    message: "Document deleted successfully.",
+  });
+}
