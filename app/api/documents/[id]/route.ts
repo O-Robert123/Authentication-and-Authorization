@@ -61,7 +61,24 @@ export async function PATCH(
   const { id } = await params;
 
   // 3. Read the updated information.
-  const body = await request.json();
+  let body;
+
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { message: "Invalid JSON body." },
+      { status: 400 }
+    );
+  }
+
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json(
+      { message: "Request body must be a JSON object." },
+      { status: 400 }
+    );
+  }
+  
   const { title, content } = body;
 
   // 4. Validate the submitted information.

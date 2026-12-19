@@ -12,7 +12,23 @@ export async function POST(request: Request) {
   }
 
   // 2. Read the document details sent by the client.
-  const body = await request.json();
+  let body;
+
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { message: "Invalid JSON body." },
+      { status: 400 }
+    );
+  }
+
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json(
+      { message: "Request body must be a JSON object." },
+      { status: 400 }
+    );
+  }
 
   const { title, content } = body;
 
