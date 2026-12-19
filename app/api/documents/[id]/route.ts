@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireApiSession } from "@/lib/api-auth";
+import { handleApiError } from "@/lib/api-central-error-handler";
 
 type RouteContext = {
   params: Promise<{
@@ -24,26 +25,30 @@ export async function GET(
   const { id } = await params;
 
   // 3. Find the document only if it belongs to the logged-in user.
-  const document = await prisma.document.findFirst({
-    where: {
-      id,
-      ownerId: auth.session.sub!,
-    },
-  });
+  try {
+    const document = await prisma.document.findFirst({
+      where: {
+        id,
+        ownerId: auth.session.sub!,
+      },
+    });
 
-  // 4. Handle documents that don't exist or aren't owned by this user.
-  if (!document) {
-    return NextResponse.json(
-      { message: "Document not found." },
-      { status: 404 }
-    );
+    // 4. Handle documents that don't exist or aren't owned by this user.
+    if (!document) {
+      return NextResponse.json(
+        { message: "Document not found." },
+        { status: 404 }
+      );
+    }
+
+    // 5. Return the document.
+    return NextResponse.json({
+      message: "Document retrieved successfully.",
+      document,
+    });
+  } catch (error) {
+    return handleApiError(error);
   }
-
-  // 5. Return the document.
-  return NextResponse.json({
-    message: "Document retrieved successfully.",
-    document,
-  });
 }
 
 export async function PATCH(
@@ -78,7 +83,7 @@ export async function PATCH(
       { status: 400 }
     );
   }
-  
+
   const { title, content } = body;
 
   // 4. Validate the submitted information.
@@ -96,45 +101,49 @@ export async function PATCH(
   }
 
   // 5. Prepare the fields to update.
-  const data: { title?: string; content?: string } = {};
+  try {
+    const data: { title?: string; content?: string } = {};
 
-  if (title !== undefined) {
-    data.title = title.trim();
+    if (title !== undefined) {
+      data.title = title.trim();
+    }
+
+    if (content !== undefined) {
+      data.content = content.trim();
+    }
+
+    // 6. Update only if the document belongs to this user.
+    const result = await prisma.document.updateMany({
+      where: {
+        id,
+        ownerId: auth.session.sub!,
+      },
+      data,
+    });
+
+    // 7. Check whether a document was actually updated.
+    if (result.count === 0) {
+      return NextResponse.json(
+        { message: "Document not found." },
+        { status: 404 }
+      );
+    }
+
+    // 8. Retrieve the updated document.
+    const document = await prisma.document.findFirst({
+      where: {
+        id,
+        ownerId: auth.session.sub!,
+      },
+    });
+
+    return NextResponse.json({
+      message: "Document updated successfully.",
+      document,
+    });
+  } catch (error) {
+    return handleApiError(error);
   }
-
-  if (content !== undefined) {
-    data.content = content.trim();
-  }
-
-  // 6. Update only if the document belongs to this user.
-  const result = await prisma.document.updateMany({
-    where: {
-      id,
-      ownerId: auth.session.sub!,
-    },
-    data,
-  });
-
-  // 7. Check whether a document was actually updated.
-  if (result.count === 0) {
-    return NextResponse.json(
-      { message: "Document not found." },
-      { status: 404 }
-    );
-  }
-
-  // 8. Retrieve the updated document.
-  const document = await prisma.document.findFirst({
-    where: {
-      id,
-      ownerId: auth.session.sub!,
-    },
-  });
-
-  return NextResponse.json({
-    message: "Document updated successfully.",
-    document,
-  });
 }
 
 export async function DELETE(
@@ -152,6 +161,7 @@ export async function DELETE(
   const { id } = await params;
 
   // 3. Delete only if the document belongs to this user.
+  try {
   const result = await prisma.document.deleteMany({
     where: {
       id,
@@ -171,4 +181,7 @@ export async function DELETE(
   return NextResponse.json({
     message: "Document deleted successfully.",
   });
+  } catch(error) {
+    return handleApiError(error);
+  }
 }

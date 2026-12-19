@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireApiSession } from "@/lib/api-auth";
+import { handleApiError } from "@/lib/api-central-error-handler";
 
 export async function POST(request: Request) {
   // 1. Verify that the user is authenticated.
@@ -46,22 +47,27 @@ export async function POST(request: Request) {
   }
 
   // 4. Create the document and associate it with the logged-in user.
-  const document = await prisma.document.create({
-    data: {
-      title: title.trim(),
-      content: content.trim(),
-      ownerId: auth.session.sub!,
-    },
-  });
+  try {
+    const document = await prisma.document.create({
+      data: {
+        title: title.trim(),
+        content: content.trim(),
+        ownerId: auth.session.sub!,
+      },
+    });
 
-  // 5. Return the created document.
-  return NextResponse.json(
-    {
-      message: "Document created successfully.",
-      document,
-    },
-    { status: 201 }
-  );
+    // 5. Return the created document.
+    return NextResponse.json(
+      {
+        message: "Document created successfully.",
+        document,
+      },
+      { status: 201 }
+    );
+  }
+  catch (error) {
+    return handleApiError(error);
+  };
 }
 
 export async function GET() {
@@ -73,18 +79,21 @@ export async function GET() {
   }
 
   // 2. Retrieve documents belonging to the logged-in user.
-  const documents = await prisma.document.findMany({
-    where: {
-      ownerId: auth.session.sub!,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-  });
-
+  try {
+    const documents = await prisma.document.findMany({
+      where: {
+        ownerId: auth.session.sub!,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
   // 3. Return the documents.
-  return NextResponse.json({
-    message: "Documents retrieved successfully.",
-    documents,
-  });
+    return NextResponse.json({
+      message: "Documents retrieved successfully.",
+      documents,
+    });
+  } catch (error) {
+    return handleApiError(error);
+  };
 }
