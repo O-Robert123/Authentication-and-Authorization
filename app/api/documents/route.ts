@@ -47,3 +47,28 @@ export async function POST(request: Request) {
     { status: 201 }
   );
 }
+
+export async function GET() {
+  // 1. Verify authentication.
+  const auth = await requireApiSession();
+
+  if (!auth.ok) {
+    return auth.response;
+  }
+
+  // 2. Retrieve documents belonging to the logged-in user.
+  const documents = await prisma.document.findMany({
+    where: {
+      ownerId: auth.session.sub!,
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+
+  // 3. Return the documents.
+  return NextResponse.json({
+    message: "Documents retrieved successfully.",
+    documents,
+  });
+}
