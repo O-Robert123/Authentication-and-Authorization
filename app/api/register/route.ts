@@ -2,8 +2,32 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcrypt";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@/app/generated/prisma/client";
+import { getClientIp } from "@/lib/get-client-ip";
+import { registerLimiter } from "@/lib/rate-limit";
+import { handleApiError } from "@/lib/api-central-error-handler";
 
 export async function POST(request: Request) {
+    const ip = getClientIp(request);
+
+    try {
+        const ipLimit = await registerLimiter.limit(ip);
+
+        if (!ipLimit.success) {
+            return NextResponse.json(
+                { message: "Too many requests. Please try again later." },
+                {
+                    status: 429,
+                    headers: {
+                        "Retry-After": String(Math.max(1, Math.ceil((ipLimit.reset - Date.now()) / 1000)))
+                    }
+                }
+            )
+        }
+    }
+    catch (error) {
+        return handleApiError(error)
+    }
+
     const formData = await request.formData();
 
     const email = formData.get("email");
@@ -40,11 +64,7 @@ export async function POST(request: Request) {
                 { status: 409 }
             )
         }
-        console.log(error);
-        return NextResponse.json(
-            { message: "Something went wrong. Please try again later." },
-            { status: 500 }
-        )
+        return handleApiError(error);
     };
 
     return NextResponse.json(
