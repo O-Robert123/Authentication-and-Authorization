@@ -27,3 +27,8 @@ export type User = Prisma.UserModel
  * 
  */
 export type Document = Prisma.DocumentModel
+/**
+ * Model VerificationToken
+ * 
+ */
+export type VerificationToken = Prisma.VerificationTokenModel

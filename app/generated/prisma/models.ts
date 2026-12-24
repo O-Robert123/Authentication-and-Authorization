@@ -10,4 +10,5 @@
  */
 export type * from './models/User'
 export type * from './models/Document'
+export type * from './models/VerificationToken'
 export type * from './commonInputTypes'

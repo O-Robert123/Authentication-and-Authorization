@@ -5,6 +5,7 @@ import { Prisma } from "@/app/generated/prisma/client";
 import { getClientIp } from "@/lib/get-client-ip";
 import { registerLimiter } from "@/lib/rate-limit";
 import { handleApiError } from "@/lib/api-central-error-handler";
+import { generateVerificationToken, getVerificationExpiry, sendVerificationEmail } from "@/lib/email-verification";
 
 export async function POST(request: Request) {
     const ip = getClientIp(request);
@@ -50,25 +51,48 @@ export async function POST(request: Request) {
     const normalizedEmail = email.trim().toLowerCase();
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    let user;
+
     try {
-        const user = await prisma.user.create({
+        user = await prisma.user.create({
             data: {
                 email: normalizedEmail,
                 passwordHash: hashedPassword
             }
-        })
+        });
     } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2002"
+        ) {
             return NextResponse.json(
                 { message: "A user with this email already exists." },
                 { status: 409 }
-            )
+            );
         }
-        return handleApiError(error);
-    };
 
+        return handleApiError(error);
+    }
+
+    const { token, tokenHash } = generateVerificationToken();
+
+    try {
+        await prisma.verificationToken.create({
+            data: {
+                tokenHash,
+                expiresAt: getVerificationExpiry(),
+                userId: user.id
+            }
+        });
+
+        await sendVerificationEmail(user.email, token);
+    }
+    catch (error) {
+        return handleApiError(error)
+    }
     return NextResponse.json(
-        { message: "User registered successfully." },
+        { message: "Registration successful. Please check your email to verify your account." },
         { status: 201 }
-    )
+    );
 }
+
