@@ -9,7 +9,9 @@
 * 🟢 You can import this file directly.
 */
 
+export const ConversationType = {
+  DIRECT: 'DIRECT',
+  GROUP: 'GROUP'
+} as const
 
-
-// This file is empty because there are no enums in the schema.
-export {}
+export type ConversationType = (typeof ConversationType)[keyof typeof ConversationType]
