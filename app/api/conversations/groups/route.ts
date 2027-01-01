@@ -37,13 +37,13 @@ export async function POST(request: NextRequest) {
             )
         ) {
             return NextResponse.json(
-                { message: "At least one valid member ID is required." },
+                { message: "Member IDs must be a non-empty- array of valid strings." },
                 { status: 400 }
             );
         }
 
         const uniqueMemberIds = [
-            ...new Set(memberIds.map((id: string) => id.trim())),
+            ...new Set(memberIds.map((id: string) => id.trim()))
         ].filter((id) => id !== session.sub);
 
         if (uniqueMemberIds.length === 0) {
